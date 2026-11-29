@@ -50,7 +50,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-4xl">Dagens bokningar</h1>
-          <p className="mt-2 text-sm text-muted">Testbokningar. Ingenting är skrivet i journalen.</p>
+          <p className="mt-2 text-sm text-muted">Tider märkta Bokad i Muntra är skrivna i journalsystemet. Övriga är bara sparade här.</p>
         </div>
         <form action={logout}>
           <button className="h-11 rounded-full border border-line px-4">Logga ut</button>
@@ -98,10 +98,11 @@ function BookingList({ title, rows, empty }: { title: string; rows: BookingRecor
                   {row.phone && row.email ? " · " : null}
                   {row.email ? <a href={`mailto:${row.email}`}>{row.email}</a> : null}
                 </p>
+                {row.personalId ? <p className="text-muted">Personnummer {row.personalId}</p> : null}
                 <p className="mt-1 flex flex-wrap gap-2 text-xs">
                   {row.newPatient ? <span className="rounded-full bg-sand px-2 py-1">Ny patient</span> : null}
                   {row.message.includes("tandvårdsrädsla") ? <span className="rounded-full bg-sand px-2 py-1">Extra försiktighet</span> : null}
-                  <span className="rounded-full bg-sand px-2 py-1">{row.status === "confirmed" ? "Test, inte i journalen" : row.status === "held" ? "Reserverad" : "Avbokad"}</span>
+                  <span className="rounded-full bg-sand px-2 py-1">{row.status === "confirmed" ? (row.journalRef && !row.journalRef.startsWith("test:") ? "Bokad i Muntra" : "Test, inte i journalen") : row.status === "held" ? "Reserverad" : "Avbokad"}</span>
                 </p>
               </div>
               {row.status === "confirmed" ? (

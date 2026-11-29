@@ -436,10 +436,10 @@ export async function ContentView({ doc }: { doc: Doc }) {
           <div className="rounded-2xl border border-line bg-blush/60 p-4 text-sm">
             <p className="font-medium">Att godkänna före lansering</p>
             <p className="mt-1 text-muted">
-              Texten nedan är klinikens policy, oförändrad i sak, senast uppdaterad 4 oktober 2026. Det som kan behöva
-              justeras tekniskt är att sajten kan driftas hos Vercel, att bokningen ligger på den egna sidan i stället
-              för en extern bokning, och att WordPress och Trustindex inte längre laddas. Google Maps visas på
-              startsidan och kontaktsidan. Statistik startar bara efter samtycke om ett mät-id kopplas in.
+              {doc.slug === "privacy-policy" || doc.slug === "gdpr-policy"
+                ? "Integritetstexten är uppdaterad 29 november 2026. Webbokningen ber om personnummer för att tiden ska kunna kopplas till rätt patient hos Shahram Hamraz. När tiden bekräftas skickas uppgifterna till journalsystemet."
+                : "Texten nedan är klinikens policy, oförändrad i sak, senast uppdaterad 4 oktober 2026."}{" "}
+              Sajten kan driftas hos Vercel, bokningen ligger på den egna sidan i stället för en extern bokning, och WordPress och Trustindex laddas inte längre. Google Maps visas på startsidan och kontaktsidan. Statistik startar bara efter samtycke om ett mät-id kopplas in.
             </p>
           </div>
         </aside>

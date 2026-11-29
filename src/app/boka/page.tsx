@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BookingWizard } from "@/components/booking-wizard";
 import { SplitHeading } from "@/components/split-heading";
 import { getSite } from "@/lib/cms";
+import { muntraLive } from "@/lib/muntra-client";
 
 export const metadata: Metadata = {
   title: "Boka tandläkartid",
@@ -17,6 +18,7 @@ export default async function BookingPage({
 }) {
   const params = await searchParams;
   const { clinic, services } = await getSite();
+  const live = muntraLive();
   return (
     <div className="mx-auto grid max-w-6xl items-start gap-8 px-4 py-10 md:py-16 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-12">
       <aside className="rounded-[28px] bg-paper p-6 shadow-[0_16px_40px_rgba(29,36,71,0.05)] lg:sticky lg:top-28">
@@ -40,9 +42,9 @@ export default async function BookingPage({
         </div>
         <Link href="/kontakt" className="mt-5 inline-flex min-h-11 items-center text-sm font-medium text-rose-deep">Kontakt & hitta hit →</Link>
         <p className="mt-5 text-sm text-muted">Patienter från {clinic.minAge} år. Betalning på kliniken. Delbetalning via Resurs Bank.</p>
-        <p className="mt-3 text-sm text-muted">Bokningen sparas i testläge. Den skickas inte till journalsystemet, och personnummer eller hälsodeklaration lämnas inte här.</p>
+        <p className="mt-3 text-sm text-muted">{live ? "När du bekräftar skickas tiden till journalsystemet. Personnummer behövs för att koppla tiden till rätt patient. Lämna inga medicinska uppgifter i meddelandet." : "Bokningen sparas i testläge och skickas inte till journalsystemet ännu. Personnummer behövs för att koppla tiden till rätt patient. Lämna inga medicinska uppgifter i meddelandet."}</p>
       </aside>
-      <BookingWizard initialService={params.behandling} catalog={services} place={clinic} />
+      <BookingWizard initialService={params.behandling} catalog={services} place={clinic} live={live} />
     </div>
   );
 }

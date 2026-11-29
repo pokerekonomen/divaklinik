@@ -24,6 +24,10 @@ const holdSchema = z.object({
   practitionerId: z.enum(["forsta", "shahram"]).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   time: z.string().regex(/^\d{2}:\d{2}$/),
+  dtstart: z.string().min(16),
+  dtend: z.string().min(16),
+  minutes: z.number().int().positive().max(240),
+  newPatient: z.boolean(),
 });
 
 const confirmSchema = z.object({
@@ -48,7 +52,10 @@ export async function reserveTime(input: z.infer<typeof holdSchema>, ip = "local
     practitionerId: "shahram",
     date: parsed.data.date,
     time: parsed.data.time,
-    minutes: service.minutes,
+    minutes: parsed.data.minutes,
+    dtstart: parsed.data.dtstart,
+    dtend: parsed.data.dtend,
+    newPatient: parsed.data.newPatient,
   });
 }
 
@@ -81,6 +88,7 @@ export async function completeBooking(formData: FormData) {
     phone: parsed.data.phone,
     email: parsed.data.email,
     message: parsed.data.message,
+    personalId: String(formData.get("personalId") ?? ""),
     newPatient: formData.get("newPatient") === "on",
     summary: serviceName(formData),
     location: `${clinic.street}, ${clinic.postal} ${clinic.city}`,

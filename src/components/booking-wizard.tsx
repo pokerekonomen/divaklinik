@@ -4,7 +4,7 @@ import { LazyMotion, domAnimation, m, AnimatePresence } from "motion/react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { cancelHold, completeBooking, reserveTime } from "@/app/boka/actions";
-import { freeSlots, soonestSlot } from "@/app/boka/slots";
+import { freeSlots, soonestSlot, type OpenSlot } from "@/app/boka/slots";
 import { services, type Service } from "@/lib/booking-data";
 import { clinic } from "@/lib/clinic";
 import { cn } from "@/lib/cn";
@@ -17,6 +17,7 @@ type Confirmed = {
   time: string;
   minutes: number;
   name: string;
+  inJournal: boolean;
 };
 
 function monthMatrix(anchor: Date) {
@@ -87,6 +88,7 @@ export function BookingWizard({
   initialService,
   catalog = services,
   place = clinic,
+  live = false,
 }: {
   initialService?: string;
   catalog?: Service[];
@@ -100,15 +102,18 @@ export function BookingWizard({
     phoneTel?: string;
     directions?: string;
   };
+  live?: boolean;
 }) {
   const known = catalog.some((item) => item.id === initialService);
   const [step, setStep] = useState(known ? 1 : 0);
   const [serviceId, setServiceId] = useState(known ? initialService! : "");
   const [cursor, setCursor] = useState(() => new Date());
   const [date, setDate] = useState("");
-  const [slots, setSlots] = useState<string[]>([]);
+  const [slots, setSlots] = useState<OpenSlot[]>([]);
+  const [newPatient, setNewPatient] = useState(true);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [time, setTime] = useState("");
+  const [minutes, setMinutes] = useState(30);
   const [holdId, setHoldId] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -121,13 +126,13 @@ export function BookingWizard({
   const today = iso(new Date());
   const strip = date || nextOpenDay();
 
-  async function loadDay(value: string, minutes: number) {
+  async function loadDay(value: string, id = serviceId, patient = newPatient) {
     setDate(value);
     setTime("");
     setError("");
     setLoadingSlots(true);
     try {
-      const result = await freeSlots(value, minutes);
+      const result = await freeSlots(value, id, patient);
       setSlots(result.slots);
       if (result.error) setError(result.error);
     } catch {
@@ -139,7 +144,7 @@ export function BookingWizard({
   }
 
   useEffect(() => {
-    if (step === 1 && service && !date) void loadDay(nextOpenDay(), service.minutes);
+    if (step === 1 && service && !date) void loadDay(nextOpenDay(), service.id, newPatient);
     // Datumet hämtas en gång när tidsteget öppnas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, serviceId]);
@@ -165,7 +170,7 @@ export function BookingWizard({
     setServiceId(item.id);
     setInfoId("");
     setStep(1);
-    void loadDay(date || nextOpenDay(), item.minutes);
+    void loadDay(date || nextOpenDay(), item.id, newPatient);
   }
 
   async function findSoonest() {
@@ -173,7 +178,7 @@ export function BookingWizard({
     setFinding(true);
     setError("");
     try {
-      const result = await soonestSlot(service.minutes);
+      const result = await soonestSlot(service.id, newPatient);
       if (!result.ok) {
         setError(result.error);
         return;
@@ -182,7 +187,7 @@ export function BookingWizard({
         setError(`Ingen ledig tid de närmaste dagarna. Ring ${place.phoneDisplay}.`);
         return;
       }
-      await loadDay(result.date, service.minutes);
+      await loadDay(result.date, service.id, newPatient);
     } catch {
       setError("Nästa tid kunde inte hämtas. Försök igen eller ring kliniken.");
     } finally {
@@ -194,22 +199,31 @@ export function BookingWizard({
     setHoldId("");
     setStep(1);
     setError("Reservationen gick ut. Välj tiden igen.");
-    if (service) void loadDay(date, service.minutes);
+    if (service) void loadDay(date, service.id, newPatient);
   }
 
-  async function goToDetails(slot = time) {
+  async function goToDetails(slot: OpenSlot) {
     if (!serviceId || !date || !slot) {
       setError("Välj behandling, datum och tid.");
       return;
     }
-    setTime(slot);
+    setTime(slot.time);
+    setMinutes(slot.minutes);
     setPending(true);
     setError("");
     try {
       if (holdId) await cancelHold(holdId);
-      const result = await reserveTime({ serviceId, date, time: slot });
+      const result = await reserveTime({
+        serviceId,
+        date,
+        time: slot.time,
+        dtstart: slot.dtstart,
+        dtend: slot.dtend,
+        minutes: slot.minutes,
+        newPatient,
+      });
       if (!result.ok) {
-        if (service) await loadDay(date, service.minutes);
+        if (service) await loadDay(date, service.id, newPatient);
         setError(result.error);
         return;
       }
@@ -245,6 +259,7 @@ export function BookingWizard({
         time: result.booking.time,
         minutes: result.booking.minutes,
         name: result.booking.name,
+        inJournal: Boolean(result.booking.journalRef && !result.booking.journalRef.startsWith("test:")),
       });
     } catch {
       setError("Bokningen kunde inte sparas. Försök igen eller ring kliniken.");
@@ -267,10 +282,11 @@ export function BookingWizard({
     return (
       <section className="rounded-[28px] bg-paper p-6 shadow-[0_16px_40px_rgba(29,36,71,0.06)] md:p-8">
         <p className="kicker">Bokningskvitto</p>
-        <SplitHeading className="mt-2 font-serif text-4xl">Tiden är reserverad</SplitHeading>
+        <SplitHeading className="mt-2 font-serif text-4xl">{done.inJournal ? "Tiden är bokad" : "Tiden är reserverad"}</SplitHeading>
         <p className="mt-3 text-muted">
-          {done.name}, tiden {pretty(done.date)} kl {done.time} för {done.serviceName.toLowerCase()} är sparad i testbokningen.
-          Den är inte skriven till journalsystemet. Behandlingen utförs av {place.dentist}.
+          {done.inJournal
+            ? `${done.name}, tiden ${pretty(done.date)} kl ${done.time} för ${done.serviceName.toLowerCase()} är bokad hos ${place.dentist}.`
+            : `${done.name}, tiden ${pretty(done.date)} kl ${done.time} för ${done.serviceName.toLowerCase()} är sparad i testbokningen. Den är inte skriven till journalsystemet. Behandlingen utförs av ${place.dentist}.`}
         </p>
         <dl className="mt-6 grid gap-2 text-sm">
           <div className="flex justify-between gap-4 border-b border-line py-2"><dt>Plats</dt><dd>{place.street}, {place.city}</dd></div>
@@ -331,7 +347,12 @@ export function BookingWizard({
                 cursor={cursor}
                 cells={cells}
                 onBack={() => goTo(0)}
-                onPick={(value) => loadDay(value, service.minutes)}
+                onPick={(value) => loadDay(value, service.id, newPatient)}
+                newPatient={newPatient}
+                onNewPatient={(value) => {
+                  setNewPatient(value);
+                  if (date) void loadDay(date, service.id, value);
+                }}
                 onSoonest={findSoonest}
                 finding={finding}
                 onContinue={goToDetails}
@@ -345,22 +366,25 @@ export function BookingWizard({
                 <div className="rounded-[24px] bg-sand/70 p-5">
                   <p className="text-sm leading-relaxed">
                     Du bokar en <strong>{service.name.toLowerCase()}</strong>, {pretty(date)}, klockan <strong>{time}</strong>.
-                    Behandlingen utförs av <strong>{place.dentist}</strong> och slutar <strong>{endsAt(time, service.minutes)}</strong>
+                    Behandlingen utförs av <strong>{place.dentist}</strong> och slutar <strong>{endsAt(time, minutes)}</strong>
                     {service.priceLabel.includes("kr") ? <>. Pris <strong>{service.priceLabel}</strong></> : null}.
                   </p>
                   {service.priceNote ? <p className="mt-2 text-sm text-muted">{service.priceNote}</p> : null}
-                  <HoldClock active={step === 2 && Boolean(holdId)} onExpire={holdExpired} />
+                  <HoldClock active={step === 2 && Boolean(holdId)} onExpire={holdExpired} live={live} />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="grid gap-1 text-sm">Förnamn<input name="first" required autoComplete="given-name" className="h-12 rounded-2xl border border-line bg-paper px-3" /></label>
                   <label className="grid gap-1 text-sm">Efternamn<input name="last" required autoComplete="family-name" className="h-12 rounded-2xl border border-line bg-paper px-3" /></label>
                   <label className="grid gap-1 text-sm">Mobil<input name="phone" required type="tel" autoComplete="tel" inputMode="tel" placeholder="070 123 45 67" className="h-12 rounded-2xl border border-line bg-paper px-3" /></label>
                   <label className="grid gap-1 text-sm">E-post<input name="email" required type="email" autoComplete="email" className="h-12 rounded-2xl border border-line bg-paper px-3" /></label>
+                  <label className="grid gap-1 text-sm sm:col-span-2">
+                    Personnummer
+                    <input name="personalId" required autoComplete="off" inputMode="numeric" spellCheck={false} placeholder="ÅÅÅÅMMDD-XXXX" className="h-12 rounded-2xl border border-line bg-paper px-3" />
+                  </label>
                 </div>
-                <label className="flex gap-3 text-sm">
-                  <input type="checkbox" name="newPatient" className="mt-1" />
-                  <span>Jag är ny patient hos kliniken.</span>
-                </label>
+                <p className="-mt-2 text-sm text-muted">Mobilnummer och e-post behövs för bokningen. Personnumret används för att koppla tiden till rätt patient hos {place.dentist}. Skriv det inte i meddelandet.</p>
+                {newPatient ? <input type="hidden" name="newPatient" value="on" /> : null}
+                <p className="text-sm">{newPatient ? "Bokningen gäller en ny patient." : "Bokningen gäller en patient som varit här tidigare."}</p>
                 <label className="flex gap-3 text-sm">
                   <input type="checkbox" name="calm" className="mt-1" />
                   <span>Jag är tandvårdsrädd och önskar extra försiktighet.</span>
@@ -373,7 +397,7 @@ export function BookingWizard({
                 <label className="flex gap-3 text-sm">
                   <input type="checkbox" name="consent" required className="mt-1" />
                   <span>
-                    Jag godkänner att uppgifterna används för att hantera besöket och har läst{" "}
+                    Jag godkänner att uppgifterna, inklusive personnummer, används för att hantera besöket och har läst{" "}
                     <Link href="/privacy-policy" className="underline">integritetspolicyn</Link>.
                   </span>
                 </label>
@@ -391,7 +415,7 @@ export function BookingWizard({
   );
 }
 
-function HoldClock({ active, onExpire }: { active: boolean; onExpire: () => void }) {
+function HoldClock({ active, onExpire, live }: { active: boolean; onExpire: () => void; live: boolean }) {
   const expire = useRef(onExpire);
   expire.current = onExpire;
   const [left, setLeft] = useState(10 * 60);
@@ -412,7 +436,7 @@ function HoldClock({ active, onExpire }: { active: boolean; onExpire: () => void
   const seconds = String(left % 60).padStart(2, "0");
   return (
     <p className={cn("mt-2 text-sm", left < 60 ? "text-alert" : "text-muted")}>
-      Tiden hålls i {minutes}:{seconds}. Betalning sker på kliniken. Testbokningen skickas inte till journalsystemet.
+      Tiden hålls i {minutes}:{seconds}. Betalning sker på kliniken. {live ? "Tiden skickas till journalsystemet när du bekräftar." : "Testbokningen skickas inte till journalsystemet."}
     </p>
   );
 }
@@ -520,6 +544,8 @@ function TimeStep({
   onPick,
   onSoonest,
   finding,
+  newPatient,
+  onNewPatient,
   onContinue,
   onToggleMonth,
   onCursor,
@@ -529,7 +555,9 @@ function TimeStep({
   date: string;
   strip: string;
   today: string;
-  slots: string[];
+  slots: OpenSlot[];
+  newPatient: boolean;
+  onNewPatient: (value: boolean) => void;
   time: string;
   loading: boolean;
   pending: boolean;
@@ -541,7 +569,7 @@ function TimeStep({
   onPick: (value: string) => void;
   onSoonest: () => void;
   finding: boolean;
-  onContinue: (slot: string) => void;
+  onContinue: (slot: OpenSlot) => void;
   onToggleMonth: () => void;
   onCursor: (date: Date) => void;
   place: { name: string; dentist: string; phoneDisplay: string };
@@ -580,6 +608,10 @@ function TimeStep({
         <button type="button" aria-label="Senare dagar" onClick={() => onPick(addDays(date || strip, 1))} className="grid size-11 shrink-0 place-items-center rounded-full border border-line">→</button>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={newPatient} onChange={(event) => onNewPatient(event.target.checked)} />
+          Jag är ny patient
+        </label>
         <button type="button" onClick={onSoonest} disabled={finding || loading} className="h-10 rounded-full bg-ink px-4 text-sm text-cream disabled:opacity-40">
           {finding ? "Söker…" : "Nästa lediga tid"}
         </button>
@@ -611,14 +643,14 @@ function TimeStep({
       ) : null}
       <div className="mt-5 grid gap-2">
         {loading ? <p className="text-sm">Hämtar tider…</p> : slots.length ? slots.map((slot) => (
-          <div key={slot} className={cn("flex items-center gap-3 rounded-2xl border px-3 py-3", time === slot ? "border-rose bg-blush" : "border-line bg-paper")}>
-            <span className="grid h-10 min-w-24 shrink-0 place-items-center rounded-full bg-sand px-2 text-sm">{slot}–{endsAt(slot, service.minutes)}</span>
+          <div key={slot.dtstart} className={cn("flex items-center gap-3 rounded-2xl border px-3 py-3", time === slot.time ? "border-rose bg-blush" : "border-line bg-paper")}>
+            <span className="grid h-10 min-w-24 shrink-0 place-items-center rounded-full bg-sand px-2 text-sm">{slot.time}–{endsAt(slot.time, slot.minutes)}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">{place.dentist}</span>
-              <span className="block text-sm text-muted">{service.minutes} min · {service.priceLabel}</span>
+              <span className="block text-sm text-muted">{slot.minutes} min · {service.priceLabel}</span>
             </span>
             <button type="button" disabled={pending} onClick={() => onContinue(slot)} className="h-10 shrink-0 rounded-full bg-rose px-4 text-sm text-white disabled:opacity-40">
-              {pending && time === slot ? "…" : "Boka"}
+              {pending && time === slot.time ? "…" : "Boka"}
             </button>
           </div>
         )) : (

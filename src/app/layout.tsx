@@ -98,7 +98,7 @@ function jsonLdFor(clinic: Awaited<ReturnType<typeof getSite>>["clinic"]) {
       name: "Akutundersökning för nya patienter",
       price: "390",
       priceCurrency: "SEK",
-      description: "Klinisk undersökning vid akuta besvär. Bildtagning och eventuell behandling tillkommer.",
+      description: "Klinisk undersökning vid akuta besvär för nya patienter. Ordinarie pris 690 kr. Bildtagning och eventuell behandling tillkommer.",
       url: `${clinic.url}/priser-tandlakare-goteborg`,
     },
     {
@@ -106,7 +106,7 @@ function jsonLdFor(clinic: Awaited<ReturnType<typeof getSite>>["clinic"]) {
       name: "Basundersökning",
       price: "690",
       priceCurrency: "SEK",
-      description: "Fullständig undersökning, fyra röntgenbilder och kostnadsförslag. Ordinarie pris 1 990 kr.",
+      description: "Fullständig undersökning, fyra röntgenbilder och kostnadsförslag. Ordinarie pris 1 890 kr.",
       url: `${clinic.url}/undersokning`,
     },
   ],

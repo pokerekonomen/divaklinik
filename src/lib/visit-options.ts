@@ -14,7 +14,7 @@ export const visitOptions: VisitOption[] = [
     label: "Akut, ny patient",
     minutes: 30,
     price: "390 kr",
-    note: "Priset gäller undersökningen. Bildtagning och eventuell behandling tillkommer. Tid finns ofta samma dag, beroende på tillgänglighet.",
+    note: "Nya patienter. Ordinarie pris 690 kr. Priset gäller undersökningen. Bildtagning och eventuell behandling tillkommer.",
     href: "/akut-tandvard-goteborg",
     book: "/boka?behandling=akuttid",
   },
@@ -23,7 +23,7 @@ export const visitOptions: VisitOption[] = [
     label: "Basundersökning",
     minutes: 60,
     price: "690 kr",
-    note: "Ordinarie pris 1 990 kr. Fullständig undersökning, fyra röntgenbilder och kostnadsförslag.",
+    note: "Ordinarie pris 1 890 kr. Fullständig undersökning, fyra röntgenbilder och kostnadsförslag.",
     href: "/undersokning",
     book: "/boka?behandling=bas",
   },
@@ -31,8 +31,8 @@ export const visitOptions: VisitOption[] = [
     id: "blekning",
     label: "Tandblekning",
     minutes: 30,
-    price: "Pris vid konsultation",
-    note: "Tänder och tandkött bedöms först. Blekning bokas när underlaget är lämpligt.",
+    price: "2 490 kr",
+    note: "Ordinarie pris 3 990 kr. Hemmablekning med individuell skena. Tänder och tandkött bedöms först.",
     href: "/tandblekning-goteborg",
     book: "/boka?behandling=blekning",
   },
@@ -40,8 +40,8 @@ export const visitOptions: VisitOption[] = [
     id: "reglering",
     label: "Tandreglering",
     minutes: 60,
-    price: "Pris vid konsultation",
-    note: "ClearCorrect för vuxna. Kliniken använder inte Invisalign. Själva behandlingen bokas efter undersökning.",
+    price: "890 kr",
+    note: "Ordinarie pris 2 990 kr. ClearCorrect för vuxna. Kliniken använder inte Invisalign. Själva behandlingen bokas efter undersökning.",
     href: "/tandreglering-goteborg",
     book: "/boka?behandling=clearcorrect",
   },
@@ -68,7 +68,7 @@ export const visitOptions: VisitOption[] = [
 export const homeFaqs = [
   {
     question: "Vad kostar en akuttid hos Diva Tandklinik?",
-    answer: "Akutundersökning för nya patienter kostar 390 kr. Priset gäller undersökningen. Bildtagning och eventuell behandling tillkommer.",
+    answer: "Akutundersökning för nya patienter kostar 390 kr. Ordinarie pris är 690 kr. Priset gäller undersökningen. Bildtagning och eventuell behandling tillkommer.",
   },
   {
     question: "Var ligger kliniken och när har ni öppet?",
@@ -92,7 +92,7 @@ export const extraFaqs: Record<string, { question: string; answer: string }[]> =
     },
     {
       question: "Vad ingår i priset 390 kr?",
-      answer: "390 kr är akutundersökningen för dig som inte tidigare varit patient. Bildtagning och eventuell behandling tillkommer och prissätts innan den börjar.",
+      answer: "390 kr är akutundersökningen för dig som inte tidigare varit patient. Ordinarie pris är 690 kr. Bildtagning och eventuell behandling tillkommer och prissätts innan den börjar.",
     },
   ],
   "tandblekning-goteborg": [
@@ -114,13 +114,13 @@ export const extraFaqs: Record<string, { question: string; answer: string }[]> =
     },
     {
       question: "Vad kostar en basundersökning?",
-      answer: "Basundersökning utförd av tandläkare kostar 690 kr. Ordinarie pris är 1 990 kr. I priset ingår fullständig undersökning, fyra röntgenbilder och kostnadsförslag.",
+      answer: "Basundersökning utförd av tandläkare kostar 690 kr. Ordinarie pris är 1 890 kr. I priset ingår fullständig undersökning, fyra röntgenbilder och kostnadsförslag.",
     },
   ],
   undersokning: [
     {
       question: "Vad kostar en tandundersökning?",
-      answer: "Basundersökning kostar 690 kr, mot ordinarie 1 990 kr. Den omfattar fullständig undersökning, fyra röntgenbilder och kostnadsförslag.",
+      answer: "Basundersökning kostar 690 kr, mot ordinarie 1 890 kr. Den omfattar fullständig undersökning, fyra röntgenbilder och kostnadsförslag.",
     },
   ],
 };

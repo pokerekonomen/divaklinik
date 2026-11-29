@@ -15,6 +15,7 @@ export type BookingRecord = {
   lastName?: string;
   phone: string;
   email: string;
+  personalId?: string;
   message: string;
   newPatient?: boolean;
   dtstart?: string;
@@ -102,10 +103,45 @@ export async function holdSlot(input: Omit<BookingRecord, "id" | "status" | "cha
   return { ok: true as const, id: record.id };
 }
 
+function idDigits(value: string) {
+  return value.replace(/\D/g, "");
+}
+
+function stockholmNow() {
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Stockholm",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return { date: `${part("year")}-${part("month")}-${part("day")}`, time: `${part("hour")}:${part("minute")}` };
+}
+
+function stillAhead(row: BookingRecord, now = stockholmNow()) {
+  const end = minutesOf(row.time) + row.minutes;
+  const endTime = `${String(Math.floor(end / 60) % 24).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+  if (row.date > now.date) return true;
+  if (row.date < now.date) return false;
+  return endTime > now.time;
+}
+
+export const duplicatePatientError = "Det finns redan en kommande tid på det här personnumret. Ring kliniken om du vill ändra den.";
+
+export async function upcomingForPersonalId(personalId: string) {
+  const digits = idDigits(personalId);
+  if (!digits) return null;
+  const rows = await readList<BookingRecord>(bookingFile);
+  return rows.find((row) => row.status === "confirmed" && row.personalId && idDigits(row.personalId) === digits && stillAhead(row)) ?? null;
+}
+
 export async function confirmBooking(
   id: string,
   details: Pick<BookingRecord, "name" | "phone" | "email" | "message"> &
-    Partial<Pick<BookingRecord, "firstName" | "lastName" | "newPatient" | "dtstart" | "dtend" | "summary" | "price">>,
+    Partial<Pick<BookingRecord, "firstName" | "lastName" | "newPatient" | "personalId" | "dtstart" | "dtend" | "summary" | "price">> & { muntraRef?: string },
 ) {
   const rows = await readList<BookingRecord>(bookingFile);
   const row = rows.find((item) => item.id === id);
@@ -121,11 +157,19 @@ export async function confirmBooking(
       overlaps(start, row.minutes, minutesOf(item.time), item.minutes),
   );
   if (clash) return { ok: false as const, error: "Tiden är redan bokad." };
+  if (details.personalId) {
+    const digits = idDigits(details.personalId);
+    const duplicate = rows.some(
+      (item) => item.id !== id && item.status === "confirmed" && item.personalId && idDigits(item.personalId) === digits && stillAhead(item),
+    );
+    if (duplicate) return { ok: false as const, error: duplicatePatientError };
+  }
   row.name = details.name;
   row.firstName = details.firstName;
   row.lastName = details.lastName;
   row.phone = details.phone;
   row.email = details.email;
+  row.personalId = details.personalId;
   row.message = details.message;
   row.newPatient = details.newPatient;
   row.dtstart = details.dtstart;
@@ -134,7 +178,7 @@ export async function confirmBooking(
   row.price = details.price;
   row.status = "confirmed";
   row.channel = "test";
-  row.journalRef = `test:${row.id}`;
+  row.journalRef = details.muntraRef || `test:${row.id}`;
   row.expiresAt = undefined;
   await writeList(bookingFile, rows);
   return { ok: true as const, booking: row };

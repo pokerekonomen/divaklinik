@@ -7,52 +7,95 @@ Skrivet 21 november 2026
 
 Bokningen på webbplatsen är ett eget flöde i fyra steg: behandling, tid, uppgifter och kvitto. Den är byggd så att den senare kan prata med Muntras journalsystem, men den gör det inte ännu.
 
-Allt som sparas nu ligger bara i en lokal testfil på servern. Patienten och kliniken ser att tiden är en testbokning. Den är inte skriven i journalen, och inget anrop skickas till api.muntra.com.
+Anropen är byggda: lediga tider hämtas från Muntra och bokningen skickas med tidens start och slut oförändrade. De körs bara när MUNTRA_LIVE=1. På Vercel körs de inte förrän Redis är kopplad. API-nyckeln skickas inte med. En riktig patient skapas först när någon bekräftar en tid i formuläret.
 
 Muntra är klinikens journalsystem. Deras API är ett gränssnitt som ett annat program kan använda för att läsa och skriva i det systemet. Dokumentationen är stor, ungefär 1 095 anrop. Nästan allt där är till för personalen: journal, fakturor, patientlistor och rapporter. Webbokningen ska bara använda den lilla del som en patientbokning behöver.
 
 
 2. Reglerna som styr bygget
 
-Muntra har sagt så här om sin koppling:
+Muntra har sagt så här om sin koppling, i mejl till kliniken:
 
 - API:et ska användas med försiktighet och teknisk sakkunskap.
 - De kan stänga av en integration eller en API-nyckel om den missbrukas eller belastar deras system.
-- Integrationen får göra högst 80 anrop per minut.
+- Integrationen får göra högst 80 anrop per minut. Siffran står inte i den öppna API-dokumentationen, men den gäller eftersom Muntra har gett den i mejl. Den får inte överskridas.
 - De ger ingen support för utvecklingen, integrationen eller felsökningen av bokningar.
 
 Kliniken har egna regler som gäller ovanpå det:
 
-- Inget personnummer samlas in på webbplatsen.
+- Personnummer samlas in i bokningens eget fält. Det skrivs inte i meddelanden, namn, telefon eller e-post.
 - Inga medicinska uppgifter eller symtom skrivs i formuläret.
 - En kryssruta för tandvårdsrädsla är tillåten. Den blir en notis om att patienten vill bli bemött försiktigt, inte en journalanteckning.
 - Alla tider är hos Shahram Hamraz.
 - Patienten ska vara minst 20 år.
 - Betalning sker på kliniken, med möjlighet till delbetalning via Resurs Bank.
-- Akut undersökning för ny patient är 390 kr. Bildtagning och behandling tillkommer.
+- Akut undersökning för ny patient är 390 kr, ordinarie 690 kr. Bildtagning och behandling tillkommer. I Dentechs bokningsmodul har akuttiden id 78 och journalsystemnamnet Akut tandläkarundersökning.
+- Basundersökning av tandläkare är 690 kr, ordinarie 1 890 kr.
+- Undersökning inför tiotandvården är 1 100 kr.
+- Konsultation inför osynlig tandställning är 890 kr, ordinarie 2 990 kr. Journalsystemnamnet innehåller ordet invisalign. På sajten heter behandlingen ClearCorrect, och kliniken erbjuder inte Invisalign.
+- Tandblekning, hemmablekning med individuell skena, är 2 490 kr, ordinarie 3 990 kr.
 
-De två regelverken krockar på en punkt. Muntras publika bokningsanrop kräver personnummer. Webbplatsen samlar inte in personnummer. Därför är den skarpa kopplingen avstängd tills Muntra kan ta emot en bokning utan personnummer, eller tills kliniken uttryckligen ändrar sin regel.
+Kliniken vill ta bort Dentechs bokningsmodul och låta bokningen på den här sidan ersätta den. Modulen är redan kopplad till Muntra och har förmedlat bokningar dit. Den här sidan anropar varken Dentech eller Muntra, så den ersätter inte modulen förrän en bokning här också hamnar i Muntra.
+
+Muntras öppna bokningssida och Muntras API ger de id som portalen inte visade. Inget har bokats eller ändrats för att ta fram dem.
+
+- Klinik-id för Diva Tandklinik AB är 2381. Det syns på muntra.com/diva-tandklinik-ab/c/2381. Muntras bokningssida anropar GET https://api.muntra.com/api/muntra-clinics/2381.
+- Shahrams behandlar-id är 2562. Det syns på muntra.com/tandlakare/shahram-hamraz/p/2562.
+- Kopplingen mellan Shahram och Diva är 9436. Den finns i API-svaret.
+
+Den publika vägen använder Muntras öppna API och behöver klinik-id för att hämta lediga tider, boka och skapa eller läsa patienter den vägen. Det räcker för hemsidebokningen. Den privata vägen kräver också en API-nyckel och används för att ändra eller avboka. Nyckeln skapas inte i appen. Muntra kontaktas bara om sidan själv ska avboka eller boka om. Patienten ändrar och avbokar genom att ringa, så nyckeln används inte.
+
+Mobilnummer och e-post är obligatoriska i formuläret och avvisas av servern om de saknas. Muntra godkänner bokningar automatiskt och kräver båda.
+
+Muntras behandlings-id, med tid för ny respektive befintlig patient och lägsta ålder:
+
+- 1 Basundersökning av tandläkare, 30 / 30 minuter, från 20 år
+- 4 Akut tandläkarundersökning, 60 / 60 minuter, från 19 år
+- 111 Konsultation osynlig tandreglering, 40 / 30 minuter, från 19 år
+- 113 Konsultation tandblekning, 40 / 30 minuter, från 19 år. Den är inte en egen bokning på sajten.
+- 14 Konsultation inför implantatbehandling, 30 / 30 minuter, från 20 år
+- 101 Tandblekning, hemmablekning med skena, 40 / 30 minuter, från 19 år
+- 803 Paradontal sjukdomsbehandling, 60 / 60 minuter, från 20 år
+- 802 Undersökning inför tiotandvården, 60 / 60 minuter, från 67 år
+
+Sajtens tider är oförändrade och stämmer inte överallt med Muntras. Akut är 30 minuter på sajten och 60 i Muntra. Basundersökning är 60 på sajten och 30 i Muntra. Konsultationen för osynlig tandställning är 60 på sajten och 40 eller 30 i Muntra. Tandblekning är 30 på sajten och 40 eller 30 i Muntra. Hygienistbehandling är 45 på sajten och 60 i Muntra. Implantatkonsultation är 40 på sajten och 30 i Muntra. Tiotandvård är 60 minuter på båda ställena. Sajten tar emot patienter från 20 år. Muntra tillåter 19 år för flera behandlingar och 67 år för undersökningen inför tiotandvården.
+
+6258 är Dentechs klinik-id, samma id portalen använder när Diva Tandklinik är vald. Bokningsmodulen har egna behandlings-id:
+
+- 78 Akuttid, journalsystemnamn Akut tandläkarundersökning
+- 83 Basundersökning utförd av tandläkare, journalsystemnamn Basundersökning av tandläkare
+- 345 Basundersökning inför tiotandvård, journalsystemnamn Undersökning inför tiotandvården
+- 82 Hygienistbehandling utförd av legitimerad tandläkare, journalsystemnamn Paradontal sjukdomsbehandling
+- 202 Konsultation osynlig tandställning, journalsystemnamn Estetisk tandvård - Konsultation osynlig tandreglering (invisalign)
+- 16 Tandblekning, journalsystemnamn Tandblekning - Hemmablekning med individuell skena
+
+78 är bokningsmodulens id för akuttid. 3118 är inte det id:t och används inte. Räknaren är ännu inte gemensam för alla servrar. Därför skickas inget ännu.
 
 
 3. Hur ett anrop räknas
 
 Ett anrop är en fråga till Muntra. I testläget görs ingen sådan fråga. Räknaren är ändå på, så samma spärrar gäller den dag kopplingen slås på.
 
-Muntras tak är 80 anrop per minut för hela integrationen, inte per besökare. Sajten stannar vid 70. De tio som är över är en marginal om två anrop hamnar nära varandra i tid.
+Muntras tak är 80 anrop per minut för hela integrationen, inte per besökare. Siffran kommer från Muntras mejl och får inte överskridas. Sajten stannar vid 70. De tio som är över är en marginal om två anrop hamnar nära varandra i tid. 70 är den gräns vi utgår från, utan att fråga Muntra hur de räknar publika anrop.
 
-Räknaren är ett glidande fönster på 60 sekunder. Varje gång något som senare blir ett Muntra-anrop ska ske, tittar koden på hur många sådana som redan gjorts den senaste minuten. Är det 70 stoppas nästa. Patienten får då texten att vänta en minut eller ringa kliniken. Inget försök görs om automatiskt.
+Redis behålls. Vanliga besökare kommer inte i närheten av 80. Kliniken har ungefär 12 onlinebokningar i månaden. Risken är bottar, sökmotorer eller någon som laddar om lediga tider i en loop. Då startar Vercel fler servrar. Utan en gemensam räknare tror varje server att den har 70 anrop kvar, och tillsammans kan de gå över taket. Det är det läget som kan få Muntra att stänga av integrationen.
+
+Räknaren är ett exakt glidande fönster på de senaste 60 sekunderna, gemensamt i Redis. Den nollställs inte vid varje hel minut. En räknare som gör det kan släppa igenom 70 anrop klockan 12:00:59 och 70 till klockan 12:01:00, alltså 140 på två sekunder. Upstashs färdiga slidingWindow är en uppskattning och kan också släppa igenom fler än 70 inom 60 sekunder. Därför sparas varje anrops tidpunkt i Redis, och anrop äldre än 60 sekunder tas bort innan nästa räknas. Är det redan 70 stoppas nästa. Patienten får då texten att vänta en minut eller ringa kliniken. Inget försök görs om automatiskt.
+
+Platsen i fönstret tas innan anropet skickas. Därför räknas även timeout och andra fel, eftersom de troligen nådde Muntra. Svarar Muntra 429 sätts en spärr i Redis som stoppar alla servrar i 60 sekunder, inte bara den som fick svaret.
+
+Lediga tider sparas i samma Redis i 60 sekunder. Alla servrar läser samma svar. Bara en server får hämta när svaret saknas, så tio servrar inte gör tio anrop för samma tider. Svarar Redis inte skickas inget anrop.
 
 Så här räknas de:
 
-- Att visa lediga tider för en dag är ett anrop. Det hämtar tre dagar på en gång, eftersom Muntras klinikfråga är byggd för ett fönster på ungefär tre dygn. Klickar patienten på en av de andra dagarna inom en minut hämtas inget nytt.
-- Samma dag som redan hämtats återanvänds i 60 sekunder.
-- Knappen Nästa lediga tid tittar högst sex dagar framåt. Det är två sådana fönster, alltså högst två anrop, och den stannar på första lediga tiden. Får den stoppsignalen avbryts sökningen.
-- Att reservera en tid, bekräfta den, släppa den eller avboka den är vardera ett anrop.
-- Ett fel som stoppas innan dess räknas inte. Det gäller personnummer, ett mobilnummer som inte är svenskt, och en reservation som redan har gått ut.
+- Ett anrop som lämnar servern mot Muntra räknas. Det gäller lediga tider och att skapa bokningen.
+- En tid som redan finns i Redis hämtas inte igen under 60 sekunder.
+- Fel som stoppas innan anropet räknas inte. Det gäller personnummer, ett mobilnummer som inte är svenskt, och en lokal spärr som redan har gått ut.
+- Den lokala spärren, när patienten håller en tid i tio minuter, är inte ett Muntra-anrop. Muntra har inget reservationssteg.
 
 Dessutom får samma besökare bara försöka reservera en tid 12 gånger på tio minuter. En person kan alltså inte ensam fylla minutkvoten genom att klicka om och om igen.
 
-Det som ännu inte är löst för skarp drift: räknaren sitter i minnet på den server som just tar emot besökaren. Om sajten senare körs på flera servrar samtidigt kan varje server räkna sina egna 70 och tillsammans gå över 80. Innan kopplingen slås på måste räknaren vara gemensam för hela sajten.
+Utan Redis gäller fönstret bara den process som tar emot besökaren. Därför vägrar den skarpa kopplingen att anropa Muntra om Redis saknas. Testläget på en dator använder samma glidande fönster i minnet och skickar inget.
 
 
 4. Vad patienten gör
@@ -77,7 +120,7 @@ Formuläret ber om:
 - att patienten är minst 20 år
 - samtycke till att uppgifterna används för besöket
 
-Personnummer finns inte som fält. Skriver patienten ett personnummer i namn, telefon, e-post eller meddelande stoppas bokningen.
+Personnummer är ett eget obligatoriskt fält och kontrolleras som ett svenskt personnummer. Skriver patienten ett personnummer i namn, telefon, e-post eller meddelande stoppas bokningen. Samma spärr gäller kontaktformuläret. Samma personnummer kan bara ha en kommande tid. När besöket är gjort, eller om kliniken avbokar tiden, går det att boka igen. Spärren räknas inte som ett anrop till Muntra.
 
 Steg 4. Kvitto.
 Patienten ser tid, längd, pris, plats och en kort referens. Där står att tiden är en testbokning och inte skriven i journalen. Betalning sker på kliniken. Patienten kan spara tiden i sin kalender, öppna en vägbeskrivning eller ringa. Ändring och avbokning görs per telefon tills journalsystemet är kopplat.
@@ -132,7 +175,7 @@ Ett annat anrop, GET /api/first-bookable-slots, kräver inloggning och ger de f�
 Skapa bokningen.
 POST /api/muntra-bookings. Det anropet är offentligt: Muntra kräver ingen inloggningsnyckel, men anroparen kan skicka en om den finns. Det kräver klinik-id, behandlar-id och personnummer. Telefon, e-post, förnamn, efternamn och behandlings-id kan också krävas beroende på klinikens inställningar. Själva tiden skickas som start, slut, rubrik och beskrivning.
 
-Det anropet görs inte. Personnummer samlas inte in, och klinik-id och Shahrams behandlar-id är inte inlagda.
+Det anropet görs inte ännu. Underlaget innehåller klinik 2381, behandlare 2562, kopplingen 9436, Muntras behandlings-id, Dentechs klinik-id 6258, bokningsmodulens behandlings-id, journalsystemnamn och personnummer. API-nyckeln skickas inte med. Knäckt tand har samma Muntra-id som akuttid, 4, men inget eget id i Dentechs bokningsmodul. Behandlings-id 1 används bara för basundersökning, inte som standard för andra behandlingar.
 
 Bekräftelse och ombokning via länk.
 Muntra har två anrop utan inloggning som hör till länkar de själva skickar i sms:
@@ -153,18 +196,18 @@ Det här används inte från webbplatsen, och ska inte användas:
 
 8. Vad som måste finnas innan kopplingen slås på
 
-Fyra saker saknas med flit:
+Innan kopplingen slås på saknas detta:
 
-1. Muntra måste kunna ta en bokning utan personnummer, eller kliniken måste fatta ett nytt beslut om att personnummer får samlas in. Tills dess skickas inget.
-2. Klinikens klinik-id i Muntra.
-3. Shahram Hamraz behandlar-id, det som Muntra kallar organizer.
-4. En gemensam räknare för alla servrar, så att 80 anrop per minut gäller för hela sajten och inte för varje server för sig.
+1. Redis kopplad till Vercel, med UPSTASH_REDIS_REST_URL och UPSTASH_REDIS_REST_TOKEN. Räknaren, tidcachen och 429-spärren finns i koden. Utan Redis anropas Muntra inte.
+2. Beslut om sajtens tider ska följa Muntras längd för ny och befintlig patient. Tills dess används sajtens tider i tidboken.
 
-När de fyra finns byts testklienten ut mot de två anropen för lediga tider och för att skapa bokningen. Stegen på sidan, spärren vid 70 anrop, tre-dagarsfönstret, telefonformatet och förbudet mot journaltext behöver inte byggas om.
+Klinik-id 2381, behandlar-id 2562 och kopplingen 9436 är inlagda. Den publika vägen räcker så länge patienten ringer för att ändra eller avboka. Dentechs bokningsmodul ska vara kvar tills bokningen på sidan skriver i Muntra. Att stänga den innan dess tar bort den väg som redan fungerar.
+
+När det är avgjort byts testklienten ut mot anropen för lediga tider och för att skapa bokningen. Stegen på sidan, spärren vid 70 anrop, tre-dagarsfönstret, telefonformatet och förbudet mot journaltext behöver inte byggas om.
 
 
 9. Kort sagt
 
 Patienten kan söka behandling, se en tid med start och slut, hålla den i tio minuter och få ett kvitto. Kliniken ser dagens tider, nya patienter och vilka som vill bli bemötta försiktigt. Allt sparas som test.
 
-Muntra anropas inte. Räknaren övar redan på deras gräns: högst 70 av 80 anrop per minut, tre dagar per hämtning, inga automatiska omförsök, inget personnummer och ingen hälsodeklaration.
+Varken Muntra eller Dentech anropas. Räknaren övar redan på gränsen: högst 70 av 80 anrop per minut, tre dagar per hämtning, inga automatiska omförsök och ingen hälsodeklaration. Underlaget har klinik 2381, behandlare 2562, kopplingen 9436, behandlings-id, personnummer, mobilnummer och e-post. API-nyckeln används inte.

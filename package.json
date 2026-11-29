@@ -11,6 +11,7 @@
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-navigation-menu": "^1.2.14",
+    "@upstash/redis": "^1.41.1",
     "clsx": "^2.1.1",
     "gsap": "^3.15.1",
     "lucide-react": "^0.553.0",

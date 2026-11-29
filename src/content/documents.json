@@ -1438,7 +1438,7 @@
     "h1": "Integritetspolicy och GDPR",
     "lead": [
       "Integritet & personuppgifter",
-      "Här beskriver vi översiktligt hur Diva Tandklinik AB behandlar personuppgifter när du använder webbplatsen, kontaktar kliniken eller bokar tid. Senast uppdaterad 4 oktober 2026."
+      "Här beskriver vi översiktligt hur Diva Tandklinik AB behandlar personuppgifter när du använder webbplatsen, kontaktar kliniken eller bokar tid. Senast uppdaterad 28 november 2026."
     ],
     "sections": [
       {
@@ -1452,6 +1452,7 @@
         "heading": "Vilka uppgifter kan behandlas?",
         "paragraphs": [
           "Kontaktuppgifter som namn, telefonnummer och e-post när du kontaktar oss eller bokar.",
+          "Vid webbokning ber vi om personnummer. Det används för att identifiera dig och koppla tiden till rätt patient hos tandläkare Shahram Hamraz.",
           "Bokningsuppgifter och annan information som du själv lämnar i bokningsflödet.",
           "Meddelanden som du skickar via kontaktformulär eller e-post.",
           "Tekniska uppgifter såsom IP-adress, webbläsarinformation, säkerhetsloggar och statistik om hur webbplatsen används.",
@@ -1462,7 +1463,7 @@
       {
         "heading": "Varför behandlar vi uppgifter?",
         "paragraphs": [
-          "Uppgifter kan behandlas för att administrera bokningar och patientkontakter, besvara frågor, genomföra och dokumentera tandvård, hantera betalning och uppfylla rättsliga skyldigheter. Tekniska uppgifter kan även användas för drift, säkerhet och för att förbättra webbplatsen."
+          "Uppgifter kan behandlas för att administrera bokningar och patientkontakter, besvara frågor, genomföra och dokumentera tandvård, hantera betalning och uppfylla rättsliga skyldigheter. Personnummer behandlas för att bokningen ska kunna kopplas till rätt patient i tandvården. Tekniska uppgifter kan även användas för drift, säkerhet och för att förbättra webbplatsen."
         ],
         "subsections": []
       },
@@ -1476,7 +1477,7 @@
       {
         "heading": "Vilka kan få del av uppgifterna?",
         "paragraphs": [
-          "Personuppgifter kan behandlas av leverantörer som hjälper oss med exempelvis webbhotell, IT-drift, bokningsfunktioner, statistik och andra tekniska tjänster. Uppgifter kan också lämnas till myndigheter eller andra mottagare när det krävs enligt lag. Vi säljer inte personuppgifter till annonsörer."
+          "Personuppgifter kan behandlas av leverantörer som hjälper oss med exempelvis webbhotell, IT-drift, bokningsfunktioner, statistik och andra tekniska tjänster. Bokningsuppgifter, inklusive personnummer, är avsedda för klinikens journalsystem Muntra och för tandläkare Shahram Hamraz. När en tid bekräftas på webbplatsen skickas bokningsuppgifterna till journalsystemet. Uppgifter kan också lämnas till myndigheter eller andra mottagare när det krävs enligt lag. Vi säljer inte personuppgifter till annonsörer."
         ],
         "subsections": []
       },
@@ -3171,6 +3172,7 @@
         "heading": "Vilka uppgifter kan behandlas?",
         "paragraphs": [
           "Kontaktuppgifter som namn, telefonnummer och e-post.",
+          "Vid webbokning ber vi om personnummer. Det används för att identifiera dig och koppla tiden till rätt patient hos tandläkare Shahram Hamraz.",
           "Uppgifter som du själv lämnar i samband med frågor, kontakt eller bokning.",
           "Tekniska uppgifter som IP-adress, webbläsarinformation, säkerhetsloggar och webbstatistik.",
           "Patient- och journaluppgifter när du blir patient. Sådana uppgifter behandlas enligt de regler som gäller för tandvård, journalföring och vårdadministration."
@@ -3180,7 +3182,7 @@
       {
         "heading": "Varför behandlar vi personuppgifter?",
         "paragraphs": [
-          "Uppgifter kan behandlas för att hantera bokningar och patientkontakter, besvara frågor, genomföra och dokumentera tandvård, administrera betalningar, uppfylla rättsliga skyldigheter samt upprätthålla en säker och fungerande webbplats."
+          "Uppgifter kan behandlas för att hantera bokningar och patientkontakter, besvara frågor, genomföra och dokumentera tandvård, administrera betalningar, uppfylla rättsliga skyldigheter samt upprätthålla en säker och fungerande webbplats. Personnummer behandlas för att bokningen ska kunna kopplas till rätt patient i tandvården."
         ],
         "subsections": []
       },
@@ -3194,7 +3196,7 @@
       {
         "heading": "Mottagare och externa tjänster",
         "paragraphs": [
-          "Personuppgifter kan behandlas av leverantörer som hjälper oss med exempelvis webbhotell, IT-drift, bokningsfunktioner, statistik och andra tekniska tjänster. Uppgifter kan även lämnas till myndigheter eller andra mottagare när det krävs enligt lag. Vi säljer inte personuppgifter till annonsörer."
+          "Personuppgifter kan behandlas av leverantörer som hjälper oss med exempelvis webbhotell, IT-drift, bokningsfunktioner, statistik och andra tekniska tjänster. Bokningsuppgifter, inklusive personnummer, är avsedda för klinikens journalsystem Muntra och för tandläkare Shahram Hamraz. När en tid bekräftas på webbplatsen skickas bokningsuppgifterna till journalsystemet. Uppgifter kan även lämnas till myndigheter eller andra mottagare när det krävs enligt lag. Vi säljer inte personuppgifter till annonsörer."
         ],
         "subsections": []
       },
@@ -3231,7 +3233,7 @@
         "heading": "Kontakt",
         "paragraphs": [
           "Har du frågor om hur dina personuppgifter behandlas kan du kontakta oss på info@divatandklinik.se .",
-          "Senast uppdaterad 7 oktober 2026."
+          "Senast uppdaterad 28 november 2026."
         ],
         "subsections": []
       }
