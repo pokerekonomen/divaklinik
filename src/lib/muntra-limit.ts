@@ -40,7 +40,7 @@ function envValue(...names: string[]) {
   return "";
 }
 
-function redis() {
+export function sharedRedis() {
   if (redisClient !== undefined) return redisClient;
   const url = envValue(
     "UPSTASH_REDIS_REST_URL",
@@ -69,12 +69,12 @@ export function muntraBusyError() {
 }
 
 export function muntraLimitShared() {
-  return redis() !== null;
+  return sharedRedis() !== null;
 }
 
 export async function reserveMuntraCall(live = false) {
   const now = Date.now();
-  const client = redis();
+  const client = sharedRedis();
   if (!client) {
     if (process.env.VERCEL) return false;
     return memoryAllow(now);
@@ -97,7 +97,7 @@ export async function reserveMuntraCall(live = false) {
 export async function pauseMuntra() {
   const until = Date.now() + pauseMs;
   memoryPausedUntil = until;
-  const client = redis();
+  const client = sharedRedis();
   if (!client) return;
   try {
     await client.set("muntra:pause", "1", { ex: 60 });
@@ -121,7 +121,7 @@ async function generation(client: Redis | null) {
 }
 
 export async function readSlotCache<T>(key: string): Promise<T | null | "down"> {
-  const client = redis();
+  const client = sharedRedis();
   const gen = await generation(client);
   if (gen === null) return "down";
   const id = `${gen}:${key}`;
@@ -140,7 +140,7 @@ export async function readSlotCache<T>(key: string): Promise<T | null | "down"> 
 }
 
 export async function writeSlotCache(key: string, value: unknown) {
-  const client = redis();
+  const client = sharedRedis();
   const gen = await generation(client);
   if (gen === null) return;
   const id = `${gen}:${key}`;
@@ -157,7 +157,7 @@ export async function writeSlotCache(key: string, value: unknown) {
 }
 
 export async function claimSlotFetch(key: string) {
-  const client = redis();
+  const client = sharedRedis();
   if (!client) return true;
   const gen = await generation(client);
   if (gen === null) return false;
@@ -172,7 +172,7 @@ export async function claimSlotFetch(key: string) {
 export async function forgetSlotCache() {
   memoryGeneration += 1;
   memoryCache.clear();
-  const client = redis();
+  const client = sharedRedis();
   if (!client) return;
   try {
     await client.incr("muntra:slots:gen");
@@ -190,7 +190,7 @@ export async function claimPatient(personalId: string, untilMs: number) {
   const key = patientKey(personalId);
   if (!key) return false;
   const ttl = Math.max(60, Math.ceil((untilMs - Date.now()) / 1000));
-  const client = redis();
+  const client = sharedRedis();
   if (!client) {
     const current = memoryPatients.get(key) ?? 0;
     if (current > Date.now()) return false;
@@ -209,7 +209,7 @@ export async function releasePatient(personalId: string) {
   const key = patientKey(personalId);
   if (!key) return;
   memoryPatients.delete(key);
-  const client = redis();
+  const client = sharedRedis();
   if (!client) return;
   try {
     await client.del(key);

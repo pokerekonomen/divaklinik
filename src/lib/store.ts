@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
+import { sharedRedis } from "@/lib/muntra-limit";
 
 export type BookingRecord = {
   id: string;
@@ -57,6 +58,50 @@ async function writeList<T>(file: string, rows: T[]) {
   await fs.writeFile(file, JSON.stringify(rows, null, 2));
 }
 
+function rowsFrom<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (typeof value !== "string" || !value) return [];
+  try {
+    const parsed = JSON.parse(value) as T[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function changeRows<T, R>(key: string, file: string, mutate: (rows: T[]) => R) {
+  const client = sharedRedis();
+  if (!client) {
+    const rows = await readList<T>(file);
+    const result = mutate(rows);
+    await writeList(file, rows);
+    return result;
+  }
+  const lock = `${key}:lock`;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const locked = await client.set(lock, "1", { nx: true, px: 8000 });
+    if (locked !== "OK") {
+      await new Promise((resolve) => setTimeout(resolve, 40 * (attempt + 1)));
+      continue;
+    }
+    try {
+      const rows = rowsFrom<T>(await client.get(key));
+      const result = mutate(rows);
+      await client.set(key, rows);
+      return result;
+    } finally {
+      await client.del(lock);
+    }
+  }
+  throw new Error("store-busy");
+}
+
+async function loadRows<T>(key: string, file: string) {
+  const client = sharedRedis();
+  if (!client) return readList<T>(file);
+  return rowsFrom<T>(await client.get(key));
+}
+
 function active(row: BookingRecord, now = Date.now()) {
   if (row.status === "cancelled") return false;
   if (row.status === "held" && row.expiresAt && new Date(row.expiresAt).getTime() < now) return false;
@@ -73,34 +118,38 @@ function overlaps(start: number, length: number, otherStart: number, otherLength
 }
 
 export async function takenSlots(date: string) {
-  const rows = await readList<BookingRecord>(bookingFile);
+  const rows = await loadRows<BookingRecord>("diva:bookings", bookingFile);
   return rows
     .filter((row) => row.date === date && active(row))
     .map((row) => ({ time: row.time, minutes: row.minutes, practitionerId: row.practitionerId }));
 }
 
 export async function holdSlot(input: Omit<BookingRecord, "id" | "status" | "channel" | "journalRef" | "createdAt" | "expiresAt" | "name" | "phone" | "email" | "message">) {
-  const rows = await readList<BookingRecord>(bookingFile);
-  const start = minutesOf(input.time);
-  const clash = rows.some(
-    (row) => row.date === input.date && active(row) && overlaps(start, input.minutes, minutesOf(row.time), row.minutes),
-  );
-  if (clash) return { ok: false as const, error: "Tiden hann bli bokad. Välj en annan tid." };
-  const record: BookingRecord = {
-    ...input,
-    id: randomUUID(),
-    name: "",
-    phone: "",
-    email: "",
-    message: "",
-    status: "held",
-    channel: "test",
-    createdAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-  };
-  rows.push(record);
-  await writeList(bookingFile, rows);
-  return { ok: true as const, id: record.id };
+  try {
+    return await changeRows<BookingRecord, { ok: true; id: string } | { ok: false; error: string }>("diva:bookings", bookingFile, (rows) => {
+      const start = minutesOf(input.time);
+      const clash = rows.some(
+        (row) => row.date === input.date && active(row) && overlaps(start, input.minutes, minutesOf(row.time), row.minutes),
+      );
+      if (clash) return { ok: false as const, error: "Tiden hann bli bokad. Välj en annan tid." };
+      const record: BookingRecord = {
+        ...input,
+        id: randomUUID(),
+        name: "",
+        phone: "",
+        email: "",
+        message: "",
+        status: "held",
+        channel: "test",
+        createdAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      };
+      rows.push(record);
+      return { ok: true as const, id: record.id };
+    });
+  } catch {
+    return { ok: false as const, error: "Tiden kunde inte reserveras. Försök igen eller ring kliniken." };
+  }
 }
 
 function idDigits(value: string) {
@@ -134,7 +183,7 @@ export const duplicatePatientError = "Det finns redan en kommande tid på det h�
 export async function upcomingForPersonalId(personalId: string) {
   const digits = idDigits(personalId);
   if (!digits) return null;
-  const rows = await readList<BookingRecord>(bookingFile);
+  const rows = await loadRows<BookingRecord>("diva:bookings", bookingFile);
   return rows.find((row) => row.status === "confirmed" && row.personalId && idDigits(row.personalId) === digits && stillAhead(row)) ?? null;
 }
 
@@ -143,72 +192,78 @@ export async function confirmBooking(
   details: Pick<BookingRecord, "name" | "phone" | "email" | "message"> &
     Partial<Pick<BookingRecord, "firstName" | "lastName" | "newPatient" | "personalId" | "dtstart" | "dtend" | "summary" | "price">> & { muntraRef?: string },
 ) {
-  const rows = await readList<BookingRecord>(bookingFile);
-  const row = rows.find((item) => item.id === id);
-  if (!row || !active(row) || row.status === "cancelled") {
-    return { ok: false as const, error: "Reservationen har gått ut. Välj tiden igen." };
+  try {
+    return await changeRows("diva:bookings", bookingFile, (rows: BookingRecord[]) => {
+      const row = rows.find((item) => item.id === id);
+      if (!row || !active(row) || row.status === "cancelled") {
+        return { ok: false as const, error: "Reservationen har gått ut. Välj tiden igen." };
+      }
+      const start = minutesOf(row.time);
+      const clash = rows.some(
+        (item) =>
+          item.id !== id &&
+          item.date === row.date &&
+          item.status === "confirmed" &&
+          overlaps(start, row.minutes, minutesOf(item.time), item.minutes),
+      );
+      if (clash) return { ok: false as const, error: "Tiden är redan bokad." };
+      if (details.personalId) {
+        const digits = idDigits(details.personalId);
+        const duplicate = rows.some(
+          (item) => item.id !== id && item.status === "confirmed" && item.personalId && idDigits(item.personalId) === digits && stillAhead(item),
+        );
+        if (duplicate) return { ok: false as const, error: duplicatePatientError };
+      }
+      row.name = details.name;
+      row.firstName = details.firstName;
+      row.lastName = details.lastName;
+      row.phone = details.phone;
+      row.email = details.email;
+      row.personalId = details.personalId;
+      row.message = details.message;
+      row.newPatient = details.newPatient;
+      row.dtstart = details.dtstart;
+      row.dtend = details.dtend;
+      row.summary = details.summary;
+      row.price = details.price;
+      row.status = "confirmed";
+      row.channel = "test";
+      row.journalRef = details.muntraRef || `test:${row.id}`;
+      row.expiresAt = undefined;
+      return { ok: true as const, booking: row };
+    });
+  } catch {
+    return { ok: false as const, error: "Bokningen kunde inte sparas. Försök igen eller ring kliniken." };
   }
-  const start = minutesOf(row.time);
-  const clash = rows.some(
-    (item) =>
-      item.id !== id &&
-      item.date === row.date &&
-      item.status === "confirmed" &&
-      overlaps(start, row.minutes, minutesOf(item.time), item.minutes),
-  );
-  if (clash) return { ok: false as const, error: "Tiden är redan bokad." };
-  if (details.personalId) {
-    const digits = idDigits(details.personalId);
-    const duplicate = rows.some(
-      (item) => item.id !== id && item.status === "confirmed" && item.personalId && idDigits(item.personalId) === digits && stillAhead(item),
-    );
-    if (duplicate) return { ok: false as const, error: duplicatePatientError };
-  }
-  row.name = details.name;
-  row.firstName = details.firstName;
-  row.lastName = details.lastName;
-  row.phone = details.phone;
-  row.email = details.email;
-  row.personalId = details.personalId;
-  row.message = details.message;
-  row.newPatient = details.newPatient;
-  row.dtstart = details.dtstart;
-  row.dtend = details.dtend;
-  row.summary = details.summary;
-  row.price = details.price;
-  row.status = "confirmed";
-  row.channel = "test";
-  row.journalRef = details.muntraRef || `test:${row.id}`;
-  row.expiresAt = undefined;
-  await writeList(bookingFile, rows);
-  return { ok: true as const, booking: row };
 }
 
 export async function releaseHold(id: string) {
-  const rows = await readList<BookingRecord>(bookingFile);
-  const next = rows.filter((row) => !(row.id === id && row.status === "held"));
-  if (next.length !== rows.length) await writeList(bookingFile, next);
+  await changeRows("diva:bookings", bookingFile, (rows: BookingRecord[]) => {
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      if (rows[index].id === id && rows[index].status === "held") rows.splice(index, 1);
+    }
+  });
 }
 
 export async function listBookings() {
-  const rows = await readList<BookingRecord>(bookingFile);
+  const rows = await loadRows<BookingRecord>("diva:bookings", bookingFile);
   return rows.sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
 }
 
 export async function updateBooking(id: string, status: BookingRecord["status"]) {
-  const rows = await readList<BookingRecord>(bookingFile);
-  const row = rows.find((item) => item.id === id);
-  if (!row) return;
-  row.status = status;
-  await writeList(bookingFile, rows);
+  await changeRows("diva:bookings", bookingFile, (rows: BookingRecord[]) => {
+    const row = rows.find((item) => item.id === id);
+    if (!row) return;
+    row.status = status;
+  });
 }
 
 export async function saveMessage(input: Omit<MessageRecord, "id" | "createdAt">) {
-  const rows = await readList<MessageRecord>(messageFile);
-  rows.push({ ...input, id: randomUUID(), createdAt: new Date().toISOString() });
-  await writeList(messageFile, rows);
+  await changeRows("diva:messages", messageFile, (rows: MessageRecord[]) => {
+    rows.push({ ...input, id: randomUUID(), createdAt: new Date().toISOString() });
+  });
 }
 
 export async function listMessages() {
-  return readList<MessageRecord>(messageFile);
+  return loadRows<MessageRecord>("diva:messages", messageFile);
 }
