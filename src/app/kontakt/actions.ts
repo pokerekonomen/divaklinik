@@ -1,6 +1,7 @@
 "use server";
 
 import { textContainsPersonalId } from "@/lib/muntra-booking";
+import { emailContactMessage } from "@/lib/contact-email";
 import { saveMessage } from "@/lib/store";
 import { z } from "zod";
 
@@ -23,6 +24,14 @@ export async function sendMessage(formData: FormData) {
   if (textContainsPersonalId(text)) {
     return { ok: false as const, error: "Lämna inte personnummer i meddelandet. Det fylls i när du bokar tid." };
   }
-  await saveMessage(parsed.data);
+  // Spara i adminvyn och mejla kliniken. Det räcker att en av dem lyckas.
+  const [saved, emailed] = await Promise.allSettled([saveMessage(parsed.data), emailContactMessage(parsed.data)]);
+  const delivered = saved.status === "fulfilled" || (emailed.status === "fulfilled" && emailed.value);
+  for (const result of [saved, emailed]) {
+    if (result.status === "rejected") console.error("contact delivery failed", result.reason instanceof Error ? result.reason.message : "unknown");
+  }
+  if (!delivered) {
+    return { ok: false as const, error: "Meddelandet kunde inte skickas just nu. Ring oss så hjälper vi dig direkt." };
+  }
   return { ok: true as const };
 }

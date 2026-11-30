@@ -17,7 +17,7 @@ export function ContactForm() {
   }
 
   if (sent) {
-    return <p className="rounded-2xl bg-sand p-4">Tack. Meddelandet är sparat hos kliniken. Vid akuta besvär är det snabbare att ringa.</p>;
+    return <p className="rounded-2xl bg-sand p-4">Tack. Ditt meddelande är skickat till kliniken. Vid akuta besvär är det snabbare att ringa.</p>;
   }
 
   return (
