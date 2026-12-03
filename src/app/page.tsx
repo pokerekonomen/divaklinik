@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { HomeView } from "@/components/home-view";
+import { getSite } from "@/lib/cms";
 
-export const metadata: Metadata = {
-  title: { absolute: "Tandläkare Göteborg | Privat tandklinik i Annedal | Diva" },
-    description:
-    "Tandläkare i Göteborg och privat tandklinik i Annedal. Akut tandvård, undersökning, implantat, tandreglering och tandblekning. Öppet alla dagar.",
-  alternates: { canonical: "/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { home } = await getSite();
+  return {
+    title: { absolute: "Tandläkare Göteborg | Privat tandklinik i Annedal | Diva" },
+    description: home.lead,
+    alternates: { canonical: "/" },
+  };
+}
 
 export default function HomePage() {
   return <HomeView />;

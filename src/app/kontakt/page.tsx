@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { ClinicMap } from "@/components/clinic-map";
 import { SplitHeading } from "@/components/split-heading";
 import { ContactForm } from "@/components/contact-form";
-import { getSite } from "@/lib/cms";
+import { getSite, resolveDoc } from "@/lib/cms";
 import { pageSeo } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -28,6 +28,9 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 
 export default async function ContactPage() {
   const { clinic } = await getSite();
+  const doc = await resolveDoc("kontakt");
+  const heading = doc?.h1 || "Kontakta Diva Tandklinik i Annedal";
+  const intro = doc?.lead.find((line) => line.trim().length > 40) || "Ring, skriv eller boka online. Vid tandvärk, svullnad eller en skadad tand är telefonen snabbast.";
   const contactLd = {
     "@context": "https://schema.org",
     "@type": "ContactPage",
@@ -39,11 +42,9 @@ export default async function ContactPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 md:py-14">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(contactLd) }} />
       <div className="max-w-3xl">
-        <p className="kicker">Annedal, Göteborg</p>
-        <SplitHeading as="h1" className="mt-3 font-serif text-3xl leading-[1.08] text-balance sm:text-5xl">Kontakta Diva Tandklinik i Annedal</SplitHeading>
-        <p className="mt-4 max-w-2xl text-lg text-muted">
-          Ring, skriv eller boka online. Vid tandvärk, svullnad eller en skadad tand är telefonen snabbast.
-        </p>
+        <p className="kicker">{clinic.area}, {clinic.city}</p>
+        <SplitHeading as="h1" className="mt-3 font-serif text-3xl leading-[1.08] text-balance sm:text-5xl">{heading}</SplitHeading>
+        <p className="mt-4 max-w-2xl text-lg text-muted">{intro}</p>
         <div className="mt-6 grid grid-cols-1 gap-2 min-[420px]:flex">
           <a href={`tel:${clinic.phoneTel}`} className="inline-flex h-12 items-center justify-center rounded-full bg-rose px-5 text-white">
             Ring {clinic.phoneDisplay}

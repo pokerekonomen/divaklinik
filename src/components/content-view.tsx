@@ -310,12 +310,19 @@ export async function ContentView({ doc }: { doc: Doc }) {
     ...(doc.kind === "prices"
       ? {
           mainEntity: {
-            "@type": "Offer",
-            name: "Akutundersökning för nya patienter",
-            price: "390",
-            priceCurrency: "SEK",
-            description: "Klinisk undersökning vid akuta besvär för dig som inte tidigare varit patient. Bildtagning och eventuell behandling tillkommer.",
-            url: pageUrl,
+            "@type": "ItemList",
+            itemListElement: site.services.map((service, index) => ({
+              "@type": "ListItem",
+              position: index + 1,
+              item: {
+                "@type": "Offer",
+                name: service.name,
+                price: (service.priceLabel.match(/(\d[\d\s]*)/)?.[1] || "").replace(/\s/g, "") || undefined,
+                priceCurrency: "SEK",
+                description: [service.priceLabel, service.priceNote].filter(Boolean).join(". "),
+                url: service.page ? `${clinic.url}${service.page}` : pageUrl,
+              },
+            })),
           },
         }
       : {}),
@@ -447,6 +454,25 @@ export async function ContentView({ doc }: { doc: Doc }) {
 
       <div id="innehall" className={cn("mx-auto max-w-6xl gap-16 px-4 py-16 md:py-20", doc.kind !== "legal" && doc.kind !== "treatment" && doc.kind !== "prices" && "lg:grid lg:grid-cols-[minmax(0,1fr)_280px]")}>
         <div className={cn("min-w-0 space-y-20", doc.kind === "treatment" || doc.kind === "prices" ? "max-w-none" : "max-w-3xl")}>
+          {doc.kind === "prices" ? (
+            <section>
+              <SplitHeading className="font-serif text-3xl">Aktuella priser</SplitHeading>
+              <p className="mt-3 max-w-2xl text-muted">Det här är priserna för tider som går att boka online. Övrig behandling får ett kostnadsförslag innan den påbörjas.</p>
+              <ul className="mt-6 grid gap-3 md:grid-cols-2">
+                {site.services.map((service) => (
+                  <li key={service.id} className="rounded-3xl border border-line bg-paper p-5">
+                    <div className="flex items-start justify-between gap-4">
+                      <p className="font-medium">{service.name}</p>
+                      <p className="shrink-0 font-serif text-2xl">{service.priceLabel}</p>
+                    </div>
+                    {service.priceNote ? <p className="mt-2 text-sm text-muted">{service.priceNote}</p> : null}
+                    {service.summary ? <p className="mt-2 text-sm">{service.summary}</p> : null}
+                    {service.page ? <Link href={service.page} className="mt-3 inline-flex text-sm font-medium text-rose-deep">Läs mer</Link> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           {pageFlow.map((block) =>
             block.type === "pair" ? (
               <Reveal key={block.main.heading}>
