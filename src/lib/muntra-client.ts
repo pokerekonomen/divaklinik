@@ -1,4 +1,4 @@
-import { muntraLimitShared, noteMuntraResponse, readSlotCache, reserveMuntraCall, writeSlotCache } from "@/lib/muntra-limit";
+import { noteMuntraResponse, readSlotCache, reserveMuntraCall, writeSlotCache } from "@/lib/muntra-limit";
 import { stockholmDateTime, type MuntraBookingDraft } from "@/lib/muntra-booking";
 
 export type OpenSlot = {
@@ -22,9 +22,7 @@ const bookError = "Tiden kunde inte bokas. Välj en annan tid eller ring klinike
 const uncertainError = "Bokningen kunde inte bekräftas. Ring kliniken innan du försöker igen.";
 
 export function muntraLive() {
-  if (process.env.MUNTRA_LIVE !== "1") return false;
-  if (process.env.VERCEL && !muntraLimitShared()) return false;
-  return true;
+  return false;
 }
 
 function baseUrl() {
@@ -50,6 +48,7 @@ function slotFrom(dtstart: string, dtend: string): OpenSlot | null {
 }
 
 async function muntraRequest(path: string, init: RequestInit) {
+  if (!muntraLive()) return { ok: false as const, error: bookError, uncertain: false };
   if (!(await reserveMuntraCall(true))) return { ok: false as const, error: busyError, uncertain: false };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);

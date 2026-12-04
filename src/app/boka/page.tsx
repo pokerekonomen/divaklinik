@@ -42,7 +42,7 @@ export default async function BookingPage({
         </div>
         <Link href="/kontakt" className="mt-5 inline-flex min-h-11 items-center text-sm font-medium text-rose-deep">Kontakt & hitta hit →</Link>
         <p className="mt-5 text-sm text-muted">Patienter från {clinic.minAge} år. Betalning på kliniken. Delbetalning via Resurs Bank.</p>
-        <p className="mt-3 text-sm text-muted">{live ? "När du bekräftar skickas tiden till journalsystemet. Personnummer behövs för att koppla tiden till rätt patient. Lämna inga medicinska uppgifter i meddelandet." : "Bokningen sparas i testläge och skickas inte till journalsystemet ännu. Personnummer behövs för att koppla tiden till rätt patient. Lämna inga medicinska uppgifter i meddelandet."}</p>
+        <p className="mt-3 text-sm text-muted">Onlinebokningen är stängd och skickar inga tider till journalsystemet. Ring kliniken om du behöver en tid.</p>
       </aside>
       <BookingWizard initialService={params.behandling} catalog={services} place={clinic} live={live} />
     </div>
